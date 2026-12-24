@@ -1,0 +1,20 @@
+# Build artifacts
+*.elf
+*.nro
+*.nacp
+*.o
+*.d
+*.a
+*.map
+
+# Generated icon if you don't want to commit it (optional)
+# icon.jpg
+# icon.png
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+*.swp
