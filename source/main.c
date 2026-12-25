@@ -211,29 +211,55 @@ static void run_color_noise(u32 *fb){
 
 static int ca_x=SCREEN_W/2-200, ca_y=SCREEN_H/2-150, ca_w=400, ca_h=300;
 static void run_custom_area(u32 *fb,int phase,Pattern pat){
+    // чёрный фон + сетка
     draw_rect(fb,0,0,SCREEN_W,SCREEN_H,0xFF000000);
-    // сетка на фоне
-    for(int y=0;y<SCREEN_H;y+=40) for(int x=0;x<SCREEN_W;x+=40) fb[y*SCREEN_W+x]=0xFF1A2A3A;
+    for(int y=0;y<SCREEN_H;y+=40)
+        for(int x=0;x<SCREEN_W;x+=40)
+            fb[y*SCREEN_W+x]=0xFF1A2A3A;
 
-    if(pat==PAT_RGB_FIX)      fill_pat_rgb(fb,phase);
-    else if(pat==PAT_STRIPES_H) fill_pat_stripes_h(fb,phase);
-    else if(pat==PAT_STRIPES_V) fill_pat_stripes_v(fb,phase);
-    else if(pat==PAT_SMALL_NOISE) fill_pat_small_noise(fb);
-    else                      fill_pat_rainbow(fb,phase);
+    // Паттерн рисуем ТОЛЬКО внутри области (ca_x, ca_y, ca_w, ca_h)
+    static const u32 cols6[6]={0xFFFF0000,0xFF00FF00,0xFF0000FF,0xFFFFFFFF,0xFF00FFFF,0xFFFF00FF};
+    static const u32 cols4[4]={0xFFFF0000,0xFF00FF00,0xFF0000FF,0xFF000000};
+    static const u32 cols2[2]={0xFFFFFFFF,0xFF000000};
 
-    // рамка области
+    if(pat==PAT_SMALL_NOISE){
+        const int b=4;
+        for(int y=ca_y;y<ca_y+ca_h;y+=b)
+            for(int x=ca_x;x<ca_x+ca_w;x+=b){
+                u32 c=rng_next()|0xFF000000;
+                for(int yy=y;yy<y+b&&yy<ca_y+ca_h&&yy<SCREEN_H;yy++)
+                    for(int xx=x;xx<x+b&&xx<ca_x+ca_w&&xx<SCREEN_W;xx++)
+                        if(xx>=0&&xx<SCREEN_W&&yy>=0&&yy<SCREEN_H)
+                            fb[yy*SCREEN_W+xx]=c;
+            }
+    } else {
+        for(int y=ca_y;y<ca_y+ca_h;y++){
+            if(y<0||y>=SCREEN_H) continue;
+            for(int x=ca_x;x<ca_x+ca_w;x++){
+                if(x<0||x>=SCREEN_W) continue;
+                u32 c=0;
+                if(pat==PAT_RGB_FIX)        c=cols4[phase%4];
+                else if(pat==PAT_STRIPES_H) c=((y/8)%2==0)?cols2[phase%2]:0xFF000000;
+                else if(pat==PAT_STRIPES_V) c=((x/8)%2==0)?cols2[phase%2]:0xFF000000;
+                else                        c=cols6[phase%6]; // RAINBOW
+                fb[y*SCREEN_W+x]=c;
+            }
+        }
+    }
+
+    // рамка области и координаты
     draw_rounded_border(fb,ca_x-3,ca_y-3,ca_w+6,ca_h+6,6,0xFF00FFAA);
-    char buf[128]; snprintf(buf,sizeof(buf),"X:%d Y:%d  %dx%d",ca_x,ca_y,ca_w,ca_h);
+    char buf[128];
+    snprintf(buf,sizeof(buf),"X:%d Y:%d  %dx%d",ca_x,ca_y,ca_w,ca_h);
     draw_text_cartoon(fb,ca_x,ca_y-24,buf,0xFFFFFFFF,1);
 }
-
 static void draw_run_hud(u32 *fb,u64 remain_ticks,bool paused,Pattern pat){
-    // время в правом верхнем углу
+    // Время в правом верхнем углу — только белый текст с тенью, без чёрной плашки
     int sec=(int)(remain_ticks/19200000ULL);
     char tb[64]; snprintf(tb,sizeof(tb),"%02d:%02d",sec/60,sec%60);
     int tw=text_width(tb,2);
-    draw_rounded_rect(fb,SCREEN_W-tw-40,16,tw+24,44,10,0xAA000000);
-    draw_text_cartoon(fb,SCREEN_W-tw-28,26,tb,0xFFFFFFFF,2);
+    draw_text_cartoon(fb, SCREEN_W-tw-12, 12, tb, 0xFFFFFFFF, 2);
+
     if(paused){
         const char *p="PAUSED"; int pw=text_width(p,2);
         draw_text_cartoon(fb,(SCREEN_W-pw)/2,SCREEN_H/2-16,p,0xFFFFD400,2);
@@ -242,7 +268,6 @@ static void draw_run_hud(u32 *fb,u64 remain_ticks,bool paused,Pattern pat){
     draw_text_cartoon(fb,(SCREEN_W-text_width(phint,1))/2,SCREEN_H-28,phint,0xFFCCCCCC,1);
     (void)pat;
 }
-
 int main(int argc,char**argv){
     (void)argc;(void)argv;
     padConfigureInput(1,HidNpadStyleSet_NpadStandard);
